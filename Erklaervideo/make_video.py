@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""2D-Erklaerfilm: Freihandel im EU-Binnenmarkt (Pillow + espeak-ng/mbrola + ffmpeg)."""
+"""2D-Erklaerfilm: Freihandel im EU-Binnenmarkt (Pillow + Piper-TTS + ffmpeg)."""
 import os, sys, math, re, subprocess, wave
 import numpy as np
 from multiprocessing import Pool
@@ -47,88 +47,7 @@ COL = {"Deutschland": (25,25,25), "Frankreich": (122,184,40), "Italien": (240,20
 STATS = {1: ["Deutschland","Frankreich","Italien"], 2: ["Spanien","Griechenland","Rumänien"], 3: ["Deutschland","Portugal","Polen"]}
 SCALE = {("alq",1):(30,5),("alq",2):(30,5),("alq",3):(30,5),("bip",1):(4,0.5),("bip",2):(1.8,0.2),("bip",3):(4,0.5)}
 
-THESEN = {
- 1: "Zwischen 2015 und 2020 lag die Arbeitslosenquote in Frankreich höher als in Deutschland und niedriger als in Italien.",
- 2: "Wenn das deutsche BIP stieg, stieg im selben Jahr meistens auch das französische BIP.",
- 3: "Von 2009 bis 2013 stieg die Arbeitslosenquote in Spanien und Griechenland stark an und erreichte in beiden Ländern 2013 ihren Höchststand.",
- 4: "Sowohl in Spanien als auch in Griechenland war das BIP 2015 niedriger als 2008.",
- 5: "Im Jahr 2012 hatte Portugal mit rund 15 % eine höhere Arbeitslosenquote als Polen mit rund 10 % und Deutschland mit rund 5 %.",
- 6: "Polen und Portugal hatten 1993 ein ähnlich hohes BIP. Bis 2020 war das polnische BIP auf etwa das Zweieinhalbfache des portugiesischen gestiegen.",
-}
 
-# ---------------- Drehbuch: (Szene, Untertitel) ----------------
-SEGS = [
- ("intro", "Hallo! Heute geht es um den EU-Binnenmarkt und den Freihandel in Europa."),
- ("intro", "Seit 1993 ist der Binnenmarkt vollendet. Waren, Dienstleistungen, Kapital und Menschen bewegen sich frei zwischen den Mitgliedstaaten. An den Grenzen fallen keine Zölle mehr an."),
- ("method", "Aber hat jedes Land gleich profitiert? Wir vergleichen die Wirtschaft mit zwei Indikatoren: dem Bruttoinlandsprodukt, kurz BIP, und der Arbeitslosenquote."),
- ("method", "Das BIP ist der Wert aller Waren und Dienstleistungen, die ein Land in einem Jahr herstellt. Die Arbeitslosenquote zeigt, wie viel Prozent der Erwerbspersonen keine Arbeit haben."),
- ("s1a", "Statistik eins: die drei Kernländer Deutschland, Frankreich und Italien. Zuerst die Arbeitslosenquote."),
- ("s1a", "Deutschland hatte um 2005 noch über elf Prozent Arbeitslose. Danach sinkt die Quote fast durchgehend auf unter vier Prozent."),
- ("s1a", "These 1 gehört zu diesem Diagramm. Zwischen 2015 und 2020 lag die Arbeitslosenquote in Frankreich höher als in Deutschland und niedriger als in Italien. Das stimmt: Die grüne Linie liegt immer zwischen der schwarzen und der gelben."),
- ("s1b", "Jetzt das BIP. Deutschland hat mit fast vier Billionen US-Dollar die größte Wirtschaft, danach folgen Frankreich und Italien."),
- ("s1b", "These 2 gehört zum BIP-Diagramm. Wenn das deutsche BIP stieg, stieg im selben Jahr meistens auch das französische. Die Kurven verlaufen fast parallel, zum Beispiel beim Einbruch 2009 und beim Anstieg 2011."),
- ("s2a", "Statistik zwei: Spanien, Griechenland und Rumänien."),
- ("s2a", "These 3 gehört zur Arbeitslosenquote. Von 2009 bis 2013 stieg die Arbeitslosenquote in Spanien und Griechenland stark an und erreichte 2013 ihren Höchststand. In Griechenland über 27 Prozent, in Spanien rund 26 Prozent. Grund war die Finanz- und Eurokrise."),
- ("s2a", "Rumänien blieb dagegen fast immer zwischen vier und acht Prozent."),
- ("s2b", "These 4 gehört zum BIP-Diagramm. Sowohl in Spanien als auch in Griechenland war das BIP 2015 niedriger als 2008. Spanien fiel von etwa 1,6 auf 1,2 Billionen US-Dollar."),
- ("s2b", "Rumänien wächst dagegen langsam, aber stetig und überholt am Ende sogar Griechenland."),
- ("s3a", "Statistik drei: Deutschland, Portugal und Polen."),
- ("s3a", "These 5 gehört zur Arbeitslosenquote. Im Jahr 2012 hatte Portugal mit rund 15 Prozent eine höhere Arbeitslosenquote als Polen mit rund 10 Prozent und Deutschland mit rund 5 Prozent."),
- ("s3a", "Auffällig: Polen hatte um 2002 rund 20 Prozent Arbeitslose. Nach dem EU-Beitritt 2004 sinkt die Quote deutlich."),
- ("s3b", "These 6 gehört zum BIP-Diagramm. Polen und Portugal hatten 1993 ein ähnlich hohes BIP. Bis 2020 war das polnische BIP auf etwa das Zweieinhalbfache des portugiesischen gestiegen."),
- ("s3b", "Deutschland liegt mit großem Abstand vorne. Daneben sehen die Linien von Polen und Portugal fast flach aus."),
- ("zf", "Zwischenfazit: Der Binnenmarkt wirkt nicht überall gleich. Kernländer wie Deutschland sind stabil. Südeuropa wurde von der Krise hart getroffen. Und Länder wie Polen holen kräftig auf."),
- ("p2", "Teil zwei: Freihandel. Er bietet Chancen, hat aber auch Grenzen. Schauen wir uns vier Perspektiven an."),
- ("k", "Käuferinnen und Käufer: Wer in Düsseldorf Schuhe kauft, kann auch Modelle aus Portugal wählen. Mehr Wettbewerb kann die Preise senken."),
- ("k", "Aber: Verschwinden kleine Schuhläden, weil sie preislich kaum mithalten können, gibt es vor Ort weniger Auswahl und Beratung."),
- ("u", "Unternehmen: Eine portugiesische Schuhfabrik kann in mehreren EU-Ländern Kunden gewinnen. Produziert sie mehr Paare, sinken die Kosten pro Paar."),
- ("u", "Aber der größere Markt bringt auch neue Konkurrenten. Wer bei Preis oder Qualität zurückfällt, kann Aufträge verlieren."),
- ("b", "Beschäftigte: Bekommt eine Fabrik mehr Bestellungen aus dem EU-Ausland, kann sie zusätzliche Arbeitskräfte einstellen."),
- ("b", "Aber: Baut ein anderer Betrieb Stellen ab, können Menschen arbeitslos werden. Neue Stellen entstehen womöglich in einer ganz anderen Region."),
- ("l", "Lieferketten: Ein deutscher Fahrradhersteller kann Bremsen aus Italien zukaufen und sich auf den Bau der Fahrräder konzentrieren."),
- ("l", "Aber: Bezieht er alle Bremsen von einem einzigen Anbieter, kann ein Lieferausfall in Italien auch die Montage in Deutschland stoppen."),
- ("fazit", "Fazit: Dasselbe günstige Paar Schuhe kann für Käufer ein Vorteil sein und für die Beschäftigten eines konkurrierenden Betriebs den Arbeitsplatz gefährden."),
- ("fazit", "Freihandel schafft also Gewinner und Verlierer."),
- ("outro", "Danke fürs Zuschauen!"),
-]
-
-def tts_text(s):
-    s = s.replace("BIP", "B I P").replace("EU-", "E U ").replace("US-Dollar", "U S Dollar")
-    s = s.replace("These 1", "These eins").replace("These 2", "These zwei").replace("These 3", "These drei")
-    s = s.replace("These 4", "These vier").replace("These 5", "These fünf").replace("These 6", "These sechs")
-    s = s.replace("Finanz- und", "Finanz und").replace(" %", " Prozent")
-    return s
-
-GAP, SCENE_PAD = 0.45, 0.8
-
-def build_audio():
-    rate = None; chunks = []; t = 0.0; times = []; prev_scene = None
-    for i, (sc, txt) in enumerate(SEGS):
-        fn = os.path.join(WORK, "seg%02d.wav" % i)
-        if not os.path.exists(fn):
-            subprocess.run(["espeak-ng", "-v", VOICE, "-s", "148", "-w", fn, tts_text(txt)], check=True)
-        with wave.open(fn) as w:
-            rate = w.getframerate(); a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
-        pad = SCENE_PAD if sc != prev_scene else GAP
-        if i == 0: pad = 0.7
-        chunks.append(np.zeros(int(pad * rate), np.int16)); t += pad
-        times.append((t, t + len(a) / rate)); chunks.append(a); t += len(a) / rate
-        prev_scene = sc
-    chunks.append(np.zeros(int(1.8 * rate), np.int16)); t += 1.8
-    audio = np.concatenate(chunks)
-    with wave.open(os.path.join(WORK, "voice.wav"), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(audio.tobytes())
-    n = int(t * FPS)
-    env = np.zeros(n)
-    spf = rate / FPS
-    af = audio.astype(np.float32) / 32768
-    for f in range(n):
-        seg = af[int(f * spf):int((f + 1) * spf)]
-        env[f] = np.sqrt(np.mean(seg ** 2)) if len(seg) else 0
-    env = np.clip(env / (np.percentile(env[env > 0.01], 90) + 1e-6), 0, 1) if (env > 0.01).any() else env
-    return times, t, env
-
-# ---------------- Helpers ----------------
 def ease(x):
     x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
 def clamp(x, a=0.0, b=1.0): return max(a, min(b, x))
@@ -181,56 +100,7 @@ def clouds(d, t):
 
 # ---------------- Figur ----------------
 SKIN = (241, 194, 155); SHIRT = (0, 150, 136); PANTS = (40, 50, 90); HAIR = (70, 40, 20)
-def limb(d, p0, p1, w, col):
-    d.line([p0, p1], fill=col, width=w); r = w / 2
-    for p in (p0, p1): d.ellipse((p[0] - r, p[1] - r, p[0] + r, p[1] + r), fill=col)
-def character(d, t, mouth, mode):
-    cx, gy = 280, 912
-    bob = math.sin(t * 2.2) * 4
-    hip = gy - 200
-    for s in (-1, 1):
-        limb(d, (cx + s * 28, hip), (cx + s * 34, gy - 18), 40, PANTS)
-        d.ellipse((cx + s * 34 - 32 + s * 10, gy - 34, cx + s * 34 + 32 + s * 10, gy), fill=(30, 30, 30))
-    top = hip - 210 + bob
-    sh = (cx, top + 35)
-    # Arm links (hinten)
-    la = math.radians(100 + 4 * math.sin(t * 1.7))
-    le = (cx - 70 + 60 * math.cos(la) * 0 - 10, top + 40)
-    limb(d, (cx - 62, top + 45), (cx - 85, top + 150), 30, SHIRT); limb(d, (cx - 85, top + 150), (cx - 88, top + 225), 26, SKIN)
-    rr(d, (cx - 80, top, cx + 80, hip + 20), 40, SHIRT)
-    d.polygon([(cx - 25, top + 2), (cx, top + 40), (cx + 25, top + 2)], fill=(255, 255, 255))
-    # Arm rechts
-    s0 = (cx + 62, top + 45)
-    if mode == "point":
-        a = math.radians(-28 + 5 * math.sin(t * 2.5)); L1, L2 = 110, 100
-        e = (s0[0] + L1 * math.cos(a), s0[1] + L1 * math.sin(a)); h = (e[0] + L2 * math.cos(a - 0.15), e[1] + L2 * math.sin(a - 0.15))
-    elif mode == "wave":
-        e = (s0[0] + 70, s0[1] - 70); a = math.radians(-90 + 25 * math.sin(t * 9))
-        h = (e[0] + 95 * math.cos(a), e[1] + 95 * math.sin(a))
-    else:
-        e = (cx + 88, top + 150); h = (cx + 92, top + 228)
-    limb(d, s0, e, 30, SHIRT); limb(d, e, h, 26, SKIN); d.ellipse((h[0] - 18, h[1] - 18, h[0] + 18, h[1] + 18), fill=SKIN)
-    # Kopf
-    hy = top - 75; r = 78
-    d.rectangle((cx - 16, hy + 60, cx + 16, top + 10), fill=SKIN)
-    d.ellipse((cx - r, hy - r, cx + r, hy + r), fill=SKIN)
-    d.ellipse((cx - r - 12, hy - 8, cx - r + 14, hy + 22), fill=SKIN); d.ellipse((cx + r - 14, hy - 8, cx + r + 12, hy + 22), fill=SKIN)
-    d.chord((cx - r - 4, hy - r - 10, cx + r + 4, hy + r - 30), 180, 360, fill=HAIR)
-    d.ellipse((cx - 20, hy - r - 22, cx + 40, hy - r + 20), fill=HAIR)
-    blink = (t % 3.7) < 0.13
-    for s in (-1, 1):
-        ex = cx + s * 30 + 6
-        if blink: d.line([(ex - 12, hy), (ex + 12, hy)], fill=(40, 30, 30), width=4)
-        else:
-            d.ellipse((ex - 14, hy - 16, ex + 14, hy + 16), fill="white"); d.ellipse((ex - 6 + 4, hy - 7, ex + 8, hy + 9), fill=(40, 30, 30))
-        d.line([(ex - 14, hy - 28 - (4 if mouth > 0.6 else 0)), (ex + 14, hy - 30)], fill=HAIR, width=5)
-    d.ellipse((cx + 2, hy + 8, cx + 18, hy + 26), fill=(225, 165, 130))
-    mh = 4 + 26 * mouth
-    if mouth < 0.08: d.arc((cx - 22, hy + 22, cx + 30, hy + 52), 20, 160, fill=(140, 40, 40), width=5)
-    else: d.ellipse((cx - 16, hy + 42 - mh / 2, cx + 24, hy + 42 + mh / 2), fill=(140, 40, 40))
-    for s in (-1, 1): d.ellipse((cx + s * 50 - 12, hy + 22, cx + s * 50 + 12, hy + 34), fill=(245, 165, 150))
 
-# ---------------- Icons ----------------
 def icon_shoe(d, cx, cy, s, col=(170, 60, 50)):
     p = lambda x, y: (cx + x * s, cy + y * s)
     d.polygon([p(-60, -10), p(-40, -45), p(-10, -45), p(5, -20), p(55, -5), p(65, 15), p(-60, 15)], fill=col)
@@ -273,28 +143,183 @@ def icon_bip(d, cx, cy, s):
     ctext(d, (cx - 40 * s, cy - 60 * s), "€ $", F(int(48 * s), True), PURPLE)
 
 # ---------------- Szenen ----------------
+SKIN = (241, 194, 155); SHIRT = (0, 150, 136); PANTS = (40, 50, 90); HAIR = (70, 40, 20)
+VOICE_MODEL = "/tmp/claude-0/voices/vits-piper-de_DE-thorsten-high/de_DE-thorsten-high.onnx"
+
+THESEN = {
+ 1: "Zwischen 2015 und 2020 lag die Arbeitslosenquote in Frankreich höher als in Deutschland und niedriger als in Italien.",
+ 2: "Wenn das deutsche BIP stieg, stieg im selben Jahr meistens auch das französische BIP.",
+ 3: "Von 2009 bis 2013 stieg die Arbeitslosenquote in Spanien und Griechenland stark an und erreichte in beiden Ländern 2013 ihren Höchststand.",
+ 4: "Sowohl in Spanien als auch in Griechenland war das BIP 2015 niedriger als 2008.",
+ 5: "Im Jahr 2012 hatte Portugal mit rund 15 % eine höhere Arbeitslosenquote als Polen mit rund 10 % und Deutschland mit rund 5 %.",
+ 6: "Polen und Portugal hatten 1993 ein ähnlich hohes BIP. Bis 2020 war das polnische BIP auf etwa das Zweieinhalbfache des portugiesischen gestiegen.",
+}
+
+# ---------------- Drehbuch: (Szene, Untertitel, Gesichtsausdruck) ----------------
+SEGS = [
+ ("intro", "Hallo! Heute geht's um Freihandel im EU-Binnenmarkt. Klingt trocken? Keine Sorge, wir haben einen Lkw dabei.", "happy"),
+ ("intro", "Seit 1993 gibt es zwischen den EU-Ländern keine Zölle mehr. Schranke hoch, und der Lkw fährt einfach durch!", "happy"),
+ ("method", "Aber profitieren alle Länder gleich? Wir checken zwei Werte: das BIP, also wie viel ein Land erwirtschaftet, und die Arbeitslosenquote.", "normal"),
+ ("s1", "Statistik eins: Deutschland, Frankreich und Italien.", "normal"),
+ ("s1", "These 1 gehört zur Arbeitslosenquote. Von 2015 bis 2020 liegt Frankreich genau in der Mitte. Stimmt! Grün liegt immer zwischen Schwarz und Gelb.", "normal"),
+ ("s1", "These 2 gehört zum BIP. Steigt Deutschland, steigt meistens auch Frankreich. Die beiden laufen im Gleichschritt, wie beste Freunde.", "happy"),
+ ("s2", "Statistik zwei: Spanien, Griechenland und Rumänien.", "normal"),
+ ("s2", "These 3 gehört zur Arbeitslosenquote. Ab 2009 schießt sie in Spanien und Griechenland nach oben, Höchststand 2013. Über ein Viertel ohne Job. Autsch! Das war die Eurokrise.", "shock"),
+ ("s2", "These 4 gehört zum BIP. In beiden Ländern ist es 2015 niedriger als 2008. Rumänien wächst dagegen langsam, aber sicher.", "normal"),
+ ("s3", "Statistik drei: Deutschland, Portugal und Polen.", "normal"),
+ ("s3", "These 5 gehört zur Arbeitslosenquote. 2012 hatte Portugal rund 15 Prozent Arbeitslose, Polen 10 und Deutschland nur 5.", "normal"),
+ ("s3", "These 6 gehört zum BIP. 1993 waren Polen und Portugal fast gleich auf. 2020 ist Polen etwa zweieinhalbmal so groß. Krasse Aufholjagd!", "happy"),
+ ("frei", "Und was heißt Freihandel im Alltag? Käufer bekommen mehr Auswahl und bessere Preise, zum Beispiel Schuhe aus Portugal. Aber kleine Läden vor Ort können verschwinden.", "normal"),
+ ("frei", "Unternehmen finden Kunden in der ganzen EU, aber auch mehr Konkurrenz. Beschäftigte bekommen neue Jobs, oder verlieren ihren, wenn ihr Betrieb nicht mithält.", "normal"),
+ ("frei", "Und Lieferketten: Bremsen aus Italien sind praktisch, bis der einzige Lieferant ausfällt. Dann steht die Fahrradfabrik in Deutschland still.", "shock"),
+ ("fazit", "Fazit: Dasselbe billige Paar Schuhe freut den Käufer und kann im Nachbarbetrieb Jobs kosten. Freihandel hat Gewinner und Verlierer.", "normal"),
+ ("outro", "Danke fürs Zuschauen! Und jetzt: ab zum Schuhe kaufen.", "happy"),
+]
+
+def tts_text(s):
+    s = s.replace("BIP", "Be I Pe").replace("EU-", "E U ").replace("Lkw", "L K W").replace("geht's", "geht es")
+    for a, b in [("1", "eins"), ("2", "zwei"), ("3", "drei"), ("4", "vier"), ("5", "fünf"), ("6", "sechs")]:
+        s = s.replace("These " + a, "These " + b)
+    return s
+
+GAP, SCENE_PAD = 0.2, 0.45
+
+def build_audio():
+    rate = None; chunks = []; t = 0.0; times = []; prev = None
+    for i, (sc, txt, _) in enumerate(SEGS):
+        fn = os.path.join(WORK, "p%02d.wav" % i)
+        if not os.path.exists(fn):
+            subprocess.run([sys.executable, "-m", "piper", "-m", VOICE_MODEL, "-f", fn, "--length-scale", "0.86",
+                            "--sentence-silence", "0.12"], input=tts_text(txt).encode(), check=True, capture_output=True)
+        with wave.open(fn) as w:
+            rate = w.getframerate(); a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+        pad = 0.5 if i == 0 else (SCENE_PAD if sc != prev else GAP)
+        chunks.append(np.zeros(int(pad * rate), np.int16)); t += pad
+        times.append((t, t + len(a) / rate)); chunks.append(a); t += len(a) / rate; prev = sc
+    chunks.append(np.zeros(int(1.5 * rate), np.int16)); t += 1.5
+    audio = np.concatenate(chunks)
+    with wave.open(os.path.join(WORK, "voice.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(audio.tobytes())
+    n = int(t * FPS); spf = rate / FPS; af = audio.astype(np.float32) / 32768
+    env = np.array([np.sqrt(np.mean(af[int(f * spf):int((f + 1) * spf)] ** 2)) if int(f * spf) < len(af) else 0 for f in range(n)])
+    env = np.clip(env / (np.percentile(env[env > 0.01], 85) + 1e-6), 0, 1)
+    return times, t, env
+
+def music(total):
+    """Leise, froehliche Hintergrundmusik (synthetisch)."""
+    sr = 22050; n = int(total * sr); tt = np.arange(n) / sr; out = np.zeros(n, np.float32)
+    bpm = 112; beat = 60 / bpm
+    prog = [[261.6, 329.6, 392.0], [220.0, 261.6, 329.6], [174.6, 220.0, 261.6], [196.0, 246.9, 293.7]]
+    mel = [523.3, 587.3, 659.3, 784.0, 659.3, 587.3, 523.3, 440.0]
+    for k in range(int(total / beat) + 1):
+        s0 = int(k * beat * sr); s1 = min(n, s0 + int(beat * sr))
+        if s0 >= n: break
+        seg = tt[s0:s1] - tt[s0]; env = np.exp(-seg * 3.5)
+        chord = prog[(k // 4) % 4]
+        if k % 2 == 0:
+            for fq in chord: out[s0:s1] += 0.05 * np.sin(2 * np.pi * fq * seg) * env
+        out[s0:s1] += 0.07 * np.sin(2 * np.pi * chord[0] / 2 * seg) * np.exp(-seg * 6)
+        if k % 4 in (1, 3): out[s0:s1] += 0.025 * np.sin(2 * np.pi * mel[(k // 2) % 8] * seg) * np.exp(-seg * 8)
+    out = out / (np.abs(out).max() + 1e-6) * 0.9
+    fade = np.minimum(1, np.minimum(tt / 1.0, (total - tt) / 2.0)); out *= np.clip(fade, 0, 1)
+    with wave.open(os.path.join(WORK, "music.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((out * 32767).astype(np.int16).tobytes())
+
+# ---------------- Figur mit Mimik ----------------
+def limb(d, p0, p1, w, col):
+    d.line([p0, p1], fill=col, width=w); r = w / 2
+    for p in (p0, p1): d.ellipse((p[0] - r, p[1] - r, p[0] + r, p[1] + r), fill=col)
+def character(d, t, mouth, mode, expr):
+    cx, gy = 280, 912
+    hop = abs(math.sin(t * 4.0)) * 14 if expr == "happy" and mouth < 0.05 else 0
+    bob = math.sin(t * 2.6) * 4 - hop
+    hip = gy - 200 + (bob if hop else 0)
+    for s in (-1, 1):
+        limb(d, (cx + s * 28, hip), (cx + s * 34, gy - 18), 40, PANTS)
+        d.ellipse((cx + s * 34 - 32 + s * 10, gy - 34, cx + s * 34 + 32 + s * 10, gy), fill=(30, 30, 30))
+    top = hip - 210 + bob
+    limb(d, (cx - 62, top + 45), (cx - 85, top + 150), 30, SHIRT); limb(d, (cx - 85, top + 150), (cx - 88, top + 225), 26, SKIN)
+    rr(d, (cx - 80, top, cx + 80, hip + 20), 40, SHIRT)
+    d.polygon([(cx - 25, top + 2), (cx, top + 40), (cx + 25, top + 2)], fill=(255, 255, 255))
+    star(d, cx + 40, top + 80, 18, (255, 204, 0))
+    s0 = (cx + 62, top + 45)
+    if mode == "point":
+        a = math.radians(-28 + 6 * math.sin(t * 2.5)); e = (s0[0] + 110 * math.cos(a), s0[1] + 110 * math.sin(a))
+        h = (e[0] + 100 * math.cos(a - 0.15), e[1] + 100 * math.sin(a - 0.15))
+    elif mode == "wave":
+        e = (s0[0] + 70, s0[1] - 70); a = math.radians(-90 + 25 * math.sin(t * 9)); h = (e[0] + 95 * math.cos(a), e[1] + 95 * math.sin(a))
+    else:
+        e = (cx + 88, top + 150); h = (cx + 92, top + 228)
+    if expr == "shock":
+        e = (s0[0] + 30, s0[1] - 90); h = (cx + 60, top - 150)
+    limb(d, s0, e, 30, SHIRT); limb(d, e, h, 26, SKIN); d.ellipse((h[0] - 18, h[1] - 18, h[0] + 18, h[1] + 18), fill=SKIN)
+    hy = top - 75; r = 78
+    d.rectangle((cx - 16, hy + 60, cx + 16, top + 10), fill=SKIN)
+    d.ellipse((cx - r, hy - r, cx + r, hy + r), fill=SKIN)
+    d.ellipse((cx - r - 12, hy - 8, cx - r + 14, hy + 22), fill=SKIN); d.ellipse((cx + r - 14, hy - 8, cx + r + 12, hy + 22), fill=SKIN)
+    d.chord((cx - r - 4, hy - r - 10, cx + r + 4, hy + r - 30), 180, 360, fill=HAIR)
+    d.ellipse((cx - 20, hy - r - 22, cx + 40, hy - r + 20), fill=HAIR)
+    blink = (t % 3.3) < 0.12
+    for s in (-1, 1):
+        ex = cx + s * 30 + 6
+        if expr == "shock":
+            d.ellipse((ex - 18, hy - 20, ex + 18, hy + 20), fill="white"); d.ellipse((ex - 6, hy - 6, ex + 6, hy + 6), fill=(40, 30, 30))
+            d.line([(ex - 14, hy - 42), (ex + 14, hy - 46 + s * 4)], fill=HAIR, width=6)
+        elif blink:
+            d.line([(ex - 12, hy), (ex + 12, hy)], fill=(40, 30, 30), width=4)
+        elif expr == "happy" and mouth < 0.1:
+            d.arc((ex - 14, hy - 8, ex + 14, hy + 16), 200, 340, fill=(40, 30, 30), width=5)
+            d.line([(ex - 14, hy - 30), (ex + 14, hy - 33)], fill=HAIR, width=5)
+        else:
+            d.ellipse((ex - 14, hy - 16, ex + 14, hy + 16), fill="white"); d.ellipse((ex - 2, hy - 7, ex + 8, hy + 9), fill=(40, 30, 30))
+            d.line([(ex - 14, hy - 28 - (5 if mouth > 0.6 else 0)), (ex + 14, hy - 30)], fill=HAIR, width=5)
+    d.ellipse((cx + 2, hy + 8, cx + 18, hy + 26), fill=(225, 165, 130))
+    if expr == "shock":
+        mh = 18 + 16 * mouth; d.ellipse((cx - 8, hy + 40 - mh / 2, cx + 20, hy + 40 + mh / 2), fill=(140, 40, 40))
+        d.polygon([(cx + 92, hy - 40), (cx + 82, hy - 14), (cx + 102, hy - 14)], fill=(120, 190, 255))
+        d.ellipse((cx + 81, hy - 26, cx + 103, hy - 4), fill=(120, 190, 255))
+    elif mouth < 0.08:
+        d.chord((cx - 26, hy + 14, cx + 34, hy + 56), 10, 170, fill=(140, 40, 40))
+        if expr == "happy": d.chord((cx - 16, hy + 40, cx + 24, hy + 58), 200, 340, fill=(230, 110, 110))
+    else:
+        mh = 6 + 28 * mouth; d.ellipse((cx - 18, hy + 40 - mh / 2, cx + 26, hy + 40 + mh / 2), fill=(140, 40, 40))
+    for s in (-1, 1): d.ellipse((cx + s * 50 - 12, hy + 22, cx + s * 50 + 12, hy + 34), fill=(245, 150, 140))
+
+def bubble(d, x, y, text, k, col=(255, 255, 255), fg=(40, 40, 40), tail=(0, 60), size=34):
+    if k <= 0: return
+    f = F(int(size * (0.6 + 0.4 * k)), True); w = d.textlength(text, font=f) + 44; h = size * 1.7
+    rr(d, (x - w / 2, y - h / 2, x + w / 2, y + h / 2), 22, col, outline=(40, 40, 40), width=4)
+    tx, ty = tail
+    d.polygon([(x - 14, y + h / 2 - 3), (x + 14, y + h / 2 - 3), (x + tx, y + h / 2 + ty * 0.5)], fill=col)
+    d.line([(x - 14, y + h / 2), (x + tx, y + h / 2 + ty * 0.5), (x + 14, y + h / 2)], fill=(40, 40, 40), width=4)
+    ctext(d, (x, y), text, f, fg)
+def burst(d, x, y, text, k, col=(255, 90, 60), sc=1.0):
+    if k <= 0: return
+    R = 95 * sc * (0.5 + 0.5 * k); pts = []
+    for i in range(24):
+        a = i * math.pi / 12 + 0.2; rad = R if i % 2 == 0 else R * 0.68
+        pts.append((x + rad * 1.35 * math.cos(a), y + rad * math.sin(a)))
+    d.polygon(pts, fill=col, outline=(60, 20, 20)); ctext(d, (x, y), text, F(int(34 * (0.5 + 0.5 * k)), True), "white")
+
+# ---------------- Szenen ----------------
 def title(d, s, sub=None):
-    d.text((BOARD[0] + 50, BOARD[1] + 30), s, font=F(46, True), fill=PURPLE)
-    if sub: d.text((BOARD[0] + 52, BOARD[1] + 88), sub, font=F(28), fill=(110, 110, 110))
+    d.text((BOARD[0] + 50, BOARD[1] + 28), s, font=F(46, True), fill=PURPLE)
+    if sub: d.text((BOARD[0] + 52, BOARD[1] + 86), sub, font=F(28), fill=(110, 110, 110))
 
 def sc_intro(d, t, st, en):
-    a = ease(t / 1.0)
     ctext(d, (1200, 130), "Freihandel im EU-Binnenmarkt", F(64, True), PURPLE)
     ctext(d, (1200, 200), "Erklärfilm · Wirtschaft Klasse 10", F(32), (110, 110, 110))
-    # EU-Sterne
     cx, cy, R = 1620, 400, 105
     d.ellipse((cx - R - 40, cy - R - 40, cx + R + 40, cy + R + 40), fill=(0, 51, 153))
     for k in range(12):
-        if t > 0.3 + k * 0.12:
-            ang = -math.pi / 2 + k * math.pi / 6; star(d, cx + R * math.cos(ang), cy + R * math.sin(ang), 17, (255, 204, 0))
-    # Strasse, Grenze, Lkw
+        if t > 0.2 + k * 0.08:
+            ang = -math.pi / 2 + k * math.pi / 6 + t * 0.4; star(d, cx + R * math.cos(ang), cy + R * math.sin(ang), 17, (255, 204, 0))
     d.rectangle((BOARD[0] + 6, 720, BOARD[2] - 6, 800), fill=(90, 90, 95))
     for x in range(BOARD[0] + 30, BOARD[2] - 40, 90): d.rectangle((x, 757, x + 50, 763), fill="white")
     ctext(d, (800, 860), "Portugal", F(34, True), COL["Portugal"]); ctext(d, (1600, 860), "Deutschland", F(34, True), (30, 30, 30))
-    bx = 1200
+    bx = 1200; s1 = st[1][0]
     d.rectangle((bx - 8, 600, bx + 8, 730), fill=(80, 80, 80))
-    p = clamp((t - st[1][0] - 2.0) / 1.2)
-    lift = math.radians(-80 * ease(p)); L = 200
+    p = clamp((t - s1 - 1.6) / 0.8); lift = math.radians(-80 * ease(p)); L = 150
     end = (bx - L * math.cos(lift), 640 + L * math.sin(lift))
     d.line([(bx, 640), end], fill=(220, 40, 40), width=18)
     for k in range(1, 5):
@@ -302,234 +327,215 @@ def sc_intro(d, t, st, en):
     rr(d, (bx + 40, 560, bx + 200, 620), 10, (255, 230, 80), outline=(60, 60, 60), width=3); ctext(d, (bx + 120, 590), "ZOLL", F(32, True), (40, 40, 40))
     if p > 0.6:
         d.line([(bx + 40, 560), (bx + 200, 620)], fill=RED, width=8); d.line([(bx + 40, 620), (bx + 200, 560)], fill=RED, width=8)
-        ctext(d, (bx + 120, 530), "0 € Zoll", F(30, True), GREEN)
-    tp = clamp((t - st[1][0]) / max(1, (st[1][1] - st[1][0]))); x = 560 + 1000 * ease(tp)
-    if t < st[1][0]: x = 560
-    if tp > 0 and x < 990 and p < 1: x = min(x, 900 + 100 * p)
-    icon_truck(d, x, 745, 1.0, "PT → DE")
+        ctext(d, (bx + 120, 530), "0 € Zoll!", F(30, True), GREEN)
+    # Lkw: wartet, hupt, faehrt durch
+    if t < s1: x = 560 + 200 * ease(t / 2.5)
+    else: x = 760 + 1040 * ease((t - s1 - 2.2) / 2.0)
+    shake = math.sin(t * 40) * 3 if s1 + 0.5 < t < s1 + 1.8 else 0
+    icon_truck(d, x, 745 + shake, 1.0, "Schuhe")
+    if s1 + 0.4 < t < s1 + 2.0: bubble(d, x + 230, 600, "HUP HUP!", ease((t - s1 - 0.4) / 0.2), (255, 240, 120), size=30, tail=(-20, 40))
+    if t > s1 + 3.2 and x > 1300: bubble(d, x + 140, 610, "Juhuu!", ease((t - s1 - 3.2) / 0.2), size=28, tail=(-20, 40))
     return "wave" if t < st[0][1] else "point"
 
 def sc_method(d, t, st, en):
-    if t < st[1][0] - 0.3:
-        ctext(d, (1200, 260), "Hat jedes Land gleich profitiert?", F(56, True), PURPLE)
-        k = clamp((t - 2.5) / 0.8)
-        if k > 0:
-            for i, (nm, ic) in enumerate([("Bruttoinlandsprodukt (BIP)", icon_bip), ("Arbeitslosenquote", icon_pct)]):
-                x = 900 + i * 600; ic(d, x, 520, max(0.1, ease(k))); ctext(d, (x, 760), nm, F(36, True), (40, 40, 40))
-        return "point"
-    title(d, "Zwei Indikatoren")
+    ctext(d, (1200, 140), "Profitieren alle gleich?", F(56, True), PURPLE)
     for i, (nm, ic, txt) in enumerate([
-        ("BIP", icon_bip, "Wert aller Waren und Dienstleistungen, die ein Land in einem Jahr herstellt (hier in Billionen US-Dollar)."),
-        ("Arbeitslosenquote", icon_pct, "Anteil der Erwerbspersonen (in %), die keine Arbeit haben.")]):
-        k = ease((t - st[1][0] - i * (st[1][1] - st[1][0]) * 0.5) / 0.6)
+        ("BIP", icon_bip, "Wert aller Waren & Dienst-\nleistungen eines Landes pro Jahr"),
+        ("Arbeitslosenquote", icon_pct, "Anteil der Erwerbspersonen\nohne Arbeit (in %)")]):
+        k = ease((t - st[0][0] - 2.2 - i * 2.8) / 0.4)
         if k <= 0: continue
-        x0 = 600 + i * 640; y0 = 170 + (1 - k) * 60
-        rr(d, (x0, y0, x0 + 600, y0 + 680), 24, (240, 248, 247), outline=TEAL, width=4)
-        ic(d, x0 + 300, y0 + 190, 1.0); ctext(d, (x0 + 300, y0 + 400), nm, F(44, True), PURPLE)
-        para(d, x0 + 40, y0 + 450, txt, F(32), (40, 40, 40), 520, 44)
+        x0 = 620 + i * 630; y0 = 230 + (1 - k) * 60
+        rr(d, (x0, y0, x0 + 590, y0 + 620), 24, (240, 248, 247), outline=TEAL, width=4)
+        ic(d, x0 + 295, y0 + 170, max(0.1, k)); ctext(d, (x0 + 295, y0 + 380), nm, F(44, True), PURPLE)
+        for j, ln in enumerate(txt.split("\n")): ctext(d, (x0 + 295, y0 + 460 + j * 46), ln, F(32), (40, 40, 40))
     return "point"
 
-PX0, PX1, PY0, PY1 = 700, 1800, 215, 625
-def chart(d, t, st, kind, stat, thesis, tseg, highs, extra=None):
-    names = STATS[stat]; vmax, step = SCALE[(kind, stat)]
-    head = "Arbeitslosenquote in %" if kind == "alq" else "Bruttoinlandsprodukt in Billionen US-Dollar"
-    d.text((BOARD[0] + 50, BOARD[1] + 25), "Statistik %d: %s" % (stat, head), font=F(40, True), fill=PURPLE)
-    lx = BOARD[0] + 52
-    for n in names:
-        d.ellipse((lx, 128, lx + 26, 154), fill=COL[n]); d.text((lx + 36, 124), n, font=F(30, True), fill=(40, 40, 40)); lx += 60 + d.textlength(n, font=F(30, True)) + 30
-    xs = lambda y: PX0 + (y - 1993) / 27 * (PX1 - PX0)
-    ys = lambda v: PY1 - v / vmax * (PY1 - PY0)
-    # Markierungen
-    hk = ease((t - st[tseg][0]) / 0.6) if t >= st[tseg][0] else 0
+YR_LAB = [1993, 1998, 2003, 2008, 2013, 2018]
+def draw_chart(d, t, kind, stat, box, highs, hk, dim):
+    names = STATS[stat]; vmax, step = SCALE[(kind, stat)]; X0, Y0, X1, Y1 = box
+    xs = lambda y: X0 + (y - 1993) / 27 * (X1 - X0); ys = lambda v: Y1 - v / vmax * (Y1 - Y0)
+    head = "Arbeitslosenquote (%)" if kind == "alq" else "BIP (Billionen US-$)"
+    d.text((X0 - 60, Y0 - 62), head, font=F(30, True), fill=(60, 60, 60) if not dim else (180, 180, 180))
     if hk > 0:
-        for (a, b) in highs:
-            d.rectangle((xs(a), PY0, xs(b), PY1), fill=(255, 240, 150))
-    v = 0.0; dec = 0 if step >= 1 else 1
+        for (a, b) in highs: d.rectangle((xs(a), Y0, xs(b), Y1), fill=(255, 240, 150))
+    v = 0.0; dec = 0 if step >= 1 else 1; k = 0
     while v <= vmax + 1e-9:
-        y = ys(v); d.line([(PX0, y), (PX1, y)], fill=(200, 230, 228), width=2)
-        d.text((PX0 - 14, y), gde(v, dec), font=F(24), fill=(80, 80, 80), anchor="rm"); v += step
-    for yr in YEARS:
-        d.line([(xs(yr), PY0), (xs(yr), PY1)], fill=(225, 240, 238), width=1)
-        if yr % 2 == 1: d.text((xs(yr), PY1 + 12), str(yr), font=F(22), fill=(80, 80, 80), anchor="mt")
-    d.line([(PX0, PY0), (PX0, PY1), (PX1, PY1)], fill=(60, 60, 60), width=3)
+        y = ys(v); d.line([(X0, y), (X1, y)], fill=(215, 236, 234), width=2)
+        if k % 2 == 0: d.text((X0 - 10, y), gde(v, dec), font=F(20), fill=(90, 90, 90), anchor="rm")
+        v += step; k += 1
+    for yr in YR_LAB: d.text((xs(yr), Y1 + 8), str(yr), font=F(20), fill=(90, 90, 90), anchor="mt")
+    d.line([(X0, Y0), (X0, Y1), (X1, Y1)], fill=(60, 60, 60), width=3)
     if hk > 0:
         for (a, b) in highs:
             lab = str(int(round((a + b) / 2))) if b - a <= 1.01 else "%d–%d" % (round(a + 0.5), round(b - 0.5))
-            d.text(((xs(a) + xs(b)) / 2, PY0 - 6), lab, font=F(22, True), fill=(180, 120, 0), anchor="mb")
-    p = ease(t / 3.0) * 27
+            d.text(((xs(a) + xs(b)) / 2, Y0 - 4), lab, font=F(20, True), fill=(180, 120, 0), anchor="mb")
+    p = ease(t / 1.6) * 27
     for n in names:
-        vals = D[kind][n]; pts = [(xs(YEARS[i]), ys(vals[i])) for i in range(int(p) + 1)]
-        fr = p - int(p)
+        vals = D[kind][n]; c = COL[n] if not dim else tuple(int(x * 0.35 + 255 * 0.65) for x in COL[n])
+        pts = [(xs(YEARS[i]), ys(vals[i])) for i in range(int(p) + 1)]; fr = p - int(p)
         if int(p) < 27 and fr > 0:
             i = int(p); pts.append((xs(YEARS[i]) + fr * (xs(YEARS[i + 1]) - xs(YEARS[i])), ys(vals[i] + fr * (vals[i + 1] - vals[i]))))
-        if len(pts) > 1: d.line(pts, fill=COL[n], width=5, joint="curve")
-        for (x, y) in pts[:int(p) + 1]: d.ellipse((x - 7, y - 7, x + 7, y + 7), fill=COL[n])
-    if extra: extra(d, t, xs, ys)
-    # Thesen-Karte
-    ct = max(st[tseg][0], 3.0)
-    if t >= ct:
-        k = ease((t - ct) / 0.5); y0 = 690 + (1 - k) * 80
-        rr(d, (580, y0, 1820, y0 + 190), 20, (245, 240, 252), outline=PURPLE, width=4)
-        d.rectangle((580, y0 + 20, 594, y0 + 170), fill=PURPLE)
-        zu = "Diagramm Arbeitslosenquote" if kind == "alq" else "Diagramm BIP"
-        d.text((620, y0 + 18), "These %d  →  gehört zu: %s" % (thesis, zu), font=F(30, True), fill=PURPLE)
-        para(d, 620, y0 + 64, THESEN[thesis], F(29), (30, 30, 30), 1000, 38)
-        if t > ct + 1.8:
-            s = 1 + 0.4 * (1 - ease((t - ct - 1.8) / 0.3))
-            w2, h2 = 130 * s, 44 * s; cx, cy = 1720, y0 + 120
-            rr(d, (cx - w2, cy - h2, cx + w2 * 0.6, cy + h2), 16, GREEN)
-            ctext(d, (cx - w2 * 0.2, cy), "✓ stimmt", F(int(36 * s), True), "white")
-    return "point"
+        if len(pts) > 1: d.line(pts, fill=c, width=4, joint="curve")
+        for (x, y) in pts[:int(p) + 1]: d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=c)
+    return xs, ys
 
-def ex_s1a(d, t, xs, ys):
-    pass
-
-SCENES = {
- "intro": sc_intro, "method": sc_method,
- "s1a": lambda d, t, st, en: chart(d, t, st, "alq", 1, 1, 2, [(2014.5, 2020.5)]),
- "s1b": lambda d, t, st, en: chart(d, t, st, "bip", 1, 2, 1, [(2008.5, 2009.5), (2010.5, 2011.5)]),
- "s2a": lambda d, t, st, en: chart(d, t, st, "alq", 2, 3, 1, [(2008.5, 2013.5)]),
- "s2b": lambda d, t, st, en: chart(d, t, st, "bip", 2, 4, 0, [(2007.5, 2008.5), (2014.5, 2015.5)]),
- "s3a": lambda d, t, st, en: chart(d, t, st, "alq", 3, 5, 1, [(2011.5, 2012.5)]),
- "s3b": lambda d, t, st, en: chart(d, t, st, "bip", 3, 6, 0, [(1992.6, 1993.5), (2019.5, 2020.4)]),
+LBOX = (660, 240, 1170, 560); RBOX = (1340, 240, 1840, 560)
+CHART_SC = {  # Statistik: [(These, Diagramm, Segment, Markierungen)]
+ 1: [(1, "alq", 1, [(2014.5, 2020.5)]), (2, "bip", 2, [(2008.5, 2009.5), (2010.5, 2011.5)])],
+ 2: [(3, "alq", 1, [(2008.5, 2013.5)]), (4, "bip", 2, [(2007.5, 2008.5), (2014.5, 2015.5)])],
+ 3: [(5, "alq", 1, [(2011.5, 2012.5)]), (6, "bip", 2, [(1992.6, 1993.5), (2019.5, 2020.4)])],
 }
-
-def sc_zf(d, t, st, en):
-    title(d, "Zwischenfazit", "Der Binnenmarkt wirkt nicht überall gleich")
-    rows = [((25, 25, 25), "Kernländer (z. B. Deutschland)", "stabil – BIP steigt, Arbeitslosigkeit sinkt"),
-            (COL["Spanien"], "Südeuropa (Spanien, Griechenland)", "von Finanz- und Eurokrise hart getroffen"),
-            (COL["Polen"], "Osteuropa (Polen, Rumänien)", "holen kräftig auf")]
-    dur = st[0][1] - st[0][0]
-    for i, (c, a, b) in enumerate(rows):
-        k = ease((t - st[0][0] - dur * (0.28 + 0.2 * i)) / 0.5)
-        if k <= 0: continue
-        y = 240 + i * 200; x = 620 + (1 - k) * 60
-        rr(d, (x, y, 1800, y + 160), 22, (245, 248, 248), outline=c, width=5)
-        d.ellipse((x + 30, y + 50, x + 90, y + 110), fill=c)
-        d.text((x + 120, y + 30), a, font=F(40, True), fill=(30, 30, 30)); d.text((x + 120, y + 90), b, font=F(34), fill=(70, 70, 70))
-    return "point"
-def sc_p2(d, t, st, en):
-    ctext(d, (1200, 190), "Teil 2: Freihandel", F(64, True), PURPLE)
-    ctext(d, (1200, 270), "Chancen und Grenzen aus vier Perspektiven", F(36), (90, 90, 90))
-    items = [("Käufer", lambda x, y: icon_shoe(d, x, y, 1.3)), ("Unternehmen", lambda x, y: icon_factory(d, x, y, 1.0, t)),
-             ("Beschäftigte", lambda x, y: icon_people(d, x, y + 10, 1.2)), ("Lieferketten", lambda x, y: icon_bike(d, x, y, 1.1))]
-    for i, (nm, f) in enumerate(items):
-        k = ease((t - 2.0 - i * 0.7) / 0.4)
-        if k <= 0: continue
-        x = 750 + i * 300; rr(d, (x - 130, 380, x + 130, 720), 24, (240, 248, 247), outline=TEAL, width=4)
-        f(x, 520); ctext(d, (x, 660), nm, F(32, True), (40, 40, 40))
-    return "point"
-PERSP = {
- "k": ("Käuferinnen und Käufer", lambda d, t: icon_shoe(d, 1720, 110, 0.9),
-       "Wer in Düsseldorf Schuhe kauft, kann auch Modelle aus Portugal wählen. Mehr Wettbewerb kann die Preise senken.",
-       "Verschwinden kleine Schuhläden, weil sie preislich kaum mithalten können, gibt es vor Ort weniger Auswahl und Beratung."),
- "u": ("Unternehmen", lambda d, t: icon_factory(d, 1720, 125, 0.75, t),
-       "Eine portugiesische Schuhfabrik kann in mehreren EU-Ländern Kunden gewinnen. Produziert sie mehr Paare, sinken die Kosten pro Paar.",
-       "Der größere Markt bringt auch neue Konkurrenten. Wer bei Preis oder Qualität zurückfällt, kann Aufträge verlieren."),
- "b": ("Beschäftigte", lambda d, t: icon_people(d, 1720, 125, 0.9),
-       "Bekommt eine Fabrik mehr Bestellungen aus dem EU-Ausland, kann sie zusätzliche Arbeitskräfte einstellen.",
-       "Baut ein anderer Betrieb Stellen ab, können Menschen arbeitslos werden. Neue Stellen entstehen womöglich in einer anderen Region."),
- "l": ("Lieferketten", lambda d, t: icon_bike(d, 1720, 120, 0.9),
-       "Ein deutscher Fahrradhersteller kann Bremsen aus Italien zukaufen und sich auf den Bau der Fahrräder konzentrieren.",
-       "Bezieht er alle Bremsen von einem einzigen Anbieter, kann ein Lieferausfall in Italien auch die Montage in Deutschland stoppen."),
-}
-def make_persp(key):
-    nm, ic, ch, gr = PERSP[key]
+def make_chart_scene(stat):
     def f(d, t, st, en):
-        title(d, "Perspektive: " + nm); ic(d, t)
-        for i, (lab, txt, c, bg, sym) in enumerate([("Chancen", ch, GREEN, (235, 248, 238), "+"), ("Grenzen & Risiken", gr, RED, (252, 236, 236), "–")]):
-            k = ease((t - st[i][0] + 0.2) / 0.5)
-            if k <= 0: continue
-            x0 = 590 + i * 640; y0 = 210 + (1 - k) * 60
-            rr(d, (x0, y0, x0 + 610, y0 + 650), 24, bg, outline=c, width=5)
-            d.ellipse((x0 + 30, y0 + 30, x0 + 100, y0 + 100), fill=c); ctext(d, (x0 + 65, y0 + 63), sym, F(56, True), "white")
-            d.text((x0 + 120, y0 + 42), lab, font=F(42, True), fill=c)
-            para(d, x0 + 40, y0 + 150, txt, F(36), (30, 30, 30), 530, 50)
+        d.text((BOARD[0] + 50, BOARD[1] + 22), "Statistik %d" % stat, font=F(44, True), fill=PURPLE)
+        lx = BOARD[0] + 330
+        for n in STATS[stat]:
+            d.ellipse((lx, 88 - 12, lx + 24, 88 + 12), fill=COL[n]); d.text((lx + 32, 88), n, font=F(28, True), fill=(40, 40, 40), anchor="lm")
+            lx += 32 + d.textlength(n, font=F(28, True)) + 40
+        act = None
+        for th in CHART_SC[stat]:
+            if t >= st[th[2]][0] - 0.1: act = th
+        boxes = {"alq": LBOX, "bip": RBOX}; res = {}
+        for kind in ("alq", "bip"):
+            hk = 1 if act and act[1] == kind else 0
+            res[kind] = draw_chart(d, t, kind, stat, boxes[kind], act[3] if hk else [], hk, act is not None and not hk)
+        if act:
+            thesis, kind, sg, _ = act; ts = st[sg][0]; k = ease((t - ts) / 0.35); y0 = 655 + (1 - k) * 60
+            bx = boxes[kind]; ax = (bx[0] + bx[2]) / 2
+            d.polygon([(ax - 26, y0 + 2), (ax + 26, y0 + 2), (ax, y0 - 40)], fill=PURPLE)
+            rr(d, (580, y0, 1820, y0 + 220), 20, (245, 240, 252), outline=PURPLE, width=4)
+            zu = "Diagramm Arbeitslosenquote" if kind == "alq" else "Diagramm BIP"
+            d.text((615, y0 + 16), "These %d  →  gehört zu: %s" % (thesis, zu), font=F(30, True), fill=PURPLE)
+            para(d, 615, y0 + 62, THESEN[thesis], F(29), (30, 30, 30), 1000, 38)
+            if t > ts + 1.4:
+                s = 1 + 0.5 * (1 - ease((t - ts - 1.4) / 0.25)); cx, cy = 1700, y0 + 130
+                rr(d, (cx - 105 * s, cy - 40 * s, cx + 105 * s, cy + 40 * s), 16, GREEN)
+                ctext(d, (cx, cy), "✓ stimmt", F(int(34 * s), True), "white")
+            # lustige Kommentare
+            xs, ys = res[kind]; kk = ease((t - ts - 2.5) / 0.25)
+            if thesis == 2: bubble(d, xs(2001), ys(3.4), "beste Freunde!", kk, size=26, tail=(10, 30))
+            if thesis == 3: burst(d, xs(2013) + 120, ys(27.5) + 30, "AUTSCH!", ease((t - ts - 5.5) / 0.2))
+            if thesis == 4: bubble(d, xs(2016), ys(0.6), "langsam, aber sicher", ease((t - ts - 5.0) / 0.25), size=22, tail=(10, 30))
+            if thesis == 6: bubble(d, xs(2012), ys(1.4), "Aufholjagd! ↗", ease((t - ts - 5.0) / 0.25), (255, 240, 120), size=26, tail=(30, 40))
         return "point"
     return f
+
+FREI = [("Käufer", lambda d, x, y, t: icon_shoe(d, x, y, 0.8), "mehr Auswahl, bessere Preise", "kleine Läden verschwinden"),
+        ("Unternehmen", lambda d, x, y, t: icon_factory(d, x, y + 10, 0.6, t), "Kunden in der ganzen EU", "mehr Konkurrenz"),
+        ("Beschäftigte", lambda d, x, y, t: icon_people(d, x, y + 10, 0.75), "neue Jobs durch Aufträge", "Jobverlust, Stellen woanders"),
+        ("Lieferketten", lambda d, x, y, t: icon_bike(d, x, y + 10, 0.7), "Bremsen aus Italien zukaufen", "1 Lieferant fällt aus → Stillstand")]
+def sc_frei(d, t, st, en):
+    title(d, "Freihandel im Alltag: Chancen & Grenzen")
+    slots = [st[0][0] + 0.3, st[1][0], st[1][0] + (st[1][1] - st[1][0]) * 0.4, st[2][0]]
+    plus_d = [3.2, 1.0, 1.0, 1.0]; minus_d = [st[0][1] - st[0][0] - 3.5, 2.5, 2.2, 3.5]
+    for i, (nm, ic, plus, minus) in enumerate(FREI):
+        k = ease((t - slots[i]) / 0.35)
+        if k <= 0: continue
+        x0 = 590 + (i % 2) * 640; y0 = 150 + (i // 2) * 370 + (1 - k) * 40
+        rr(d, (x0, y0, x0 + 610, y0 + 340), 24, (248, 248, 252), outline=PURPLE, width=4)
+        ic(d, x0 + 95, y0 + 95, t); d.text((x0 + 190, y0 + 70), nm, font=F(40, True), fill=PURPLE)
+        if t > slots[i] + plus_d[i] * 0 + 0.3:
+            rr(d, (x0 + 25, y0 + 165, x0 + 585, y0 + 235), 16, (225, 245, 230)); d.text((x0 + 45, y0 + 200), "+  " + plus, font=F(28, True), fill=GREEN, anchor="lm")
+        if t > slots[i] + max(1.0, minus_d[i]):
+            rr(d, (x0 + 25, y0 + 250, x0 + 585, y0 + 320), 16, (250, 228, 228)); d.text((x0 + 45, y0 + 285), "–  " + minus, font=F(28, True), fill=RED, anchor="lm")
+    if t > st[2][0] + 4.5:
+        burst(d, 1755, 600, "STOPP!", ease((t - st[2][0] - 4.5) / 0.2), sc=0.75)
+    return "point"
+
+def face(d, cx, cy, r, happy):
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 210, 60), outline=(60, 60, 60), width=4)
+    for s in (-1, 1): d.ellipse((cx + s * r * 0.35 - 7, cy - r * 0.3 - 9, cx + s * r * 0.35 + 7, cy - r * 0.3 + 9), fill=(40, 40, 40))
+    if happy: d.arc((cx - r * 0.55, cy - r * 0.35, cx + r * 0.55, cy + r * 0.55), 20, 160, fill=(40, 40, 40), width=6)
+    else: d.arc((cx - r * 0.5, cy + r * 0.2, cx + r * 0.5, cy + r * 0.9), 200, 340, fill=(40, 40, 40), width=6)
 def sc_fazit(d, t, st, en):
     title(d, "Fazit")
-    icon_shoe(d, 1210, 330, 2.2)
-    ctext(d, (1210, 440), "dasselbe günstige Paar Schuhe", F(32, True), (60, 60, 60))
-    for i, (lab, txt, c, bg) in enumerate([("Käufer", "günstiger Preis → Vorteil", GREEN, (235, 248, 238)),
-                                            ("Beschäftigte eines Konkurrenzbetriebs", "Arbeitsplatz in Gefahr", RED, (252, 236, 236))]):
-        k = ease((t - st[0][0] - 3.0 - i * 3.5) / 0.5)
+    ctext(d, (1210, 220), "dasselbe billige Paar Schuhe …", F(36, True), (60, 60, 60))
+    icon_shoe(d, 1210, 340 + math.sin(t * 5) * 6, 2.0)
+    dur = st[0][1] - st[0][0]
+    for i, (lab, txt, c, bg, hp) in enumerate([("Käufer", "spart Geld", GREEN, (235, 248, 238), True),
+                                                ("Nachbarbetrieb", "Jobs in Gefahr", RED, (252, 236, 236), False)]):
+        k = ease((t - st[0][0] - dur * (0.3 + 0.25 * i)) / 0.35)
         if k <= 0: continue
-        x0 = 600 + i * 640
-        rr(d, (x0, 500, x0 + 600, 700), 22, bg, outline=c, width=5)
-        ctext(d, (x0 + 300, 560), lab, F(32, True), c); ctext(d, (x0 + 300, 630), txt, F(36), (30, 30, 30))
-    if t > st[1][0]:
-        k = ease((t - st[1][0]) / 0.5)
-        rr(d, (700, 740, 1720, 850), 30, PURPLE); ctext(d, (1210, 795), "Freihandel schafft Gewinner und Verlierer.", F(int(40 * (0.8 + 0.2 * k)), True), "white")
+        x0 = 620 + i * 640
+        rr(d, (x0, 460, x0 + 540, 680), 22, bg, outline=c, width=5)
+        face(d, x0 + 100, 570, 60 * k, hp); d.text((x0 + 190, 535), lab, font=F(36, True), fill=c, anchor="lm"); d.text((x0 + 190, 600), txt, font=F(32), fill=(30, 30, 30), anchor="lm")
+    if t > st[0][0] + dur * 0.78:
+        k = ease((t - st[0][0] - dur * 0.78) / 0.3)
+        rr(d, (690, 730, 1730, 840), 30, PURPLE); ctext(d, (1210, 785), "Freihandel hat Gewinner und Verlierer.", F(int(40 * (0.8 + 0.2 * k)), True), "white")
     return "point"
 def sc_outro(d, t, st, en):
-    ctext(d, (1200, 330), "Danke fürs Zuschauen!", F(76, True), PURPLE)
+    ctext(d, (1200, 300), "Danke fürs Zuschauen!", F(76, True), PURPLE)
     for k in range(12):
-        ang = -math.pi / 2 + k * math.pi / 6 + t * 0.3; star(d, 1200 + 330 * math.cos(ang), 330 + 200 * math.sin(ang), 18, (255, 204, 0))
+        ang = -math.pi / 2 + k * math.pi / 6 + t * 0.5; star(d, 1200 + 360 * math.cos(ang), 300 + 190 * math.sin(ang), 18, (255, 204, 0))
+    icon_shoe(d, 1200, 560 - abs(math.sin(t * 5)) * 40, 1.4)
     for i, s in enumerate(["Quellen: teacheconomy.de (Joachim Herz Stiftung) – interaktive Statistik „EU-Binnenmarkt“,",
                            "Erklärfilm „Freihandel“; Europäische Kommission – Der Binnenmarkt.",
                            "Werte aus den Diagrammen abgelesen (Näherungswerte)."]):
-        ctext(d, (1200, 640 + i * 44), s, F(28), (90, 90, 90))
+        ctext(d, (1200, 720 + i * 42), s, F(26), (90, 90, 90))
     return "wave"
-SCENES.update({"zf": sc_zf, "p2": sc_p2, "fazit": sc_fazit, "outro": sc_outro})
-for k in PERSP: SCENES[k] = make_persp(k)
+
+SCENES = {"intro": sc_intro, "method": sc_method, "frei": sc_frei, "fazit": sc_fazit, "outro": sc_outro,
+          "s1": make_chart_scene(1), "s2": make_chart_scene(2), "s3": make_chart_scene(3)}
 
 # ---------------- Zeitachse ----------------
 def scene_table(times, total):
     order = []
-    for i, (sc, _) in enumerate(SEGS):
+    for i, (sc, _, _) in enumerate(SEGS):
         if not order or order[-1][0] != sc: order.append([sc, []])
         order[-1][1].append(i)
     tab = []
     for j, (sc, idx) in enumerate(order):
-        start = 0.0 if j == 0 else times[idx[0]][0] - SCENE_PAD * 0.6
-        tab.append([sc, start, None, idx])
+        tab.append([sc, 0.0 if j == 0 else times[idx[0]][0] - SCENE_PAD * 0.7, None, idx])
     for j in range(len(tab)): tab[j][2] = tab[j + 1][1] if j + 1 < len(tab) else total
     return tab
 
 def chunks_for(text):
-    parts = [p for p in re.split(r"(?<=[.!?:])\s+", text) if p]
-    out = []
+    parts = [p for p in re.split(r"(?<=[.!?:])\s+", text) if p]; out = []
     for p in parts:
         if out and len(out[-1]) + len(p) < 70: out[-1] += " " + p
         else: out.append(p)
     return out
-
 def subtitle(d, t, times):
     for i, (a, b) in enumerate(times):
-        if a - 0.1 <= t <= b + 0.35:
+        if a - 0.1 <= t <= b + 0.2:
             ch = chunks_for(SEGS[i][1]); tot = sum(len(c) for c in ch); acc = 0; cur = ch[-1]
             for c in ch:
                 acc += len(c)
                 if t <= a + (b - a) * acc / tot: cur = c; break
-            f = F(36, True); lines = wrap(d, cur, f, 1700)
-            hh = 30 + 48 * len(lines)
-            rr(d, (90, 1060 - hh, 1830, 1060), 20, (20, 20, 40))
-            for k, ln in enumerate(lines): ctext(d, (960, 1060 - hh + 15 + 24 + 48 * k), ln, f, "white")
-            return
+            f = F(34, True); lines = wrap(d, cur, f, 1700); hh = 26 + 46 * len(lines)
+            rr(d, (90, 1062 - hh, 1830, 1062), 20, (20, 20, 40))
+            for k, ln in enumerate(lines): ctext(d, (960, 1062 - hh + 13 + 23 + 46 * k), ln, f, "white")
+            return i
+    return None
 
 def render_frame(f, ctx):
     global BG
-    times, tab, env = ctx
-    t = f / FPS
+    times, tab, env = ctx; t = f / FPS
     if BG is None: BG = make_bg()
-    im = BG.copy(); d = ImageDraw.Draw(im)
-    clouds(d, t)
-    rr(d, BOARD, 28, (255, 255, 255), outline=PURPLE, width=6)
+    im = BG.copy(); d = ImageDraw.Draw(im); clouds(d, t)
     mode = "idle"
     for sc, a, b, idx in tab:
         if a <= t < b or (sc == tab[-1][0] and t >= a):
+            lt = t - a
             st = [(times[i][0] - a, times[i][1] - a) for i in idx]
-            mode = SCENES[sc](d, t - a, st, b - a) or "idle"
-            # Szenenuebergang: kurzer weisser Wisch
-            if t - a < 0.35 and a > 0:
-                k = 1 - (t - a) / 0.35
-                ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
-                od.rounded_rectangle(BOARD, 28, fill=(255, 255, 255, int(255 * k)))
-                im.paste(ov, (0, 0), ov); d = ImageDraw.Draw(im)
+            if lt < 0.3 and a > 0:  # Tafel schiebt sich rein
+                off = int((1 - ease(lt / 0.3)) * 1400)
+                layer = Image.new("RGB", (W, H), (255, 255, 255)); ld = ImageDraw.Draw(layer)
+                mode = SCENES[sc](ld, lt, st, b - a) or "idle"
+                box = (BOARD[0] + 8, BOARD[1] + 8, BOARD[2] - 8, BOARD[3] - 8)
+                rr(d, BOARD, 28, (255, 255, 255), outline=PURPLE, width=6)
+                crop = layer.crop(box)
+                cw = box[2] - box[0] - off
+                if cw > 0: im.paste(crop.crop((0, 0, cw, crop.size[1])), (box[0] + off, box[1]))
+                d = ImageDraw.Draw(im)
+            else:
+                rr(d, BOARD, 28, (255, 255, 255), outline=PURPLE, width=6)
+                mode = SCENES[sc](d, lt, st, b - a) or "idle"
+            rr(d, BOARD, 28, None, outline=PURPLE, width=6)
             break
-    m = env[f] if f < len(env) else 0
-    character(d, t, float(m), mode)
+    si = subtitle(d, t, times)
+    expr = SEGS[si][2] if si is not None else ("happy" if t > times[-1][1] else "normal")
+    character(d, t, float(env[f]) if f < len(env) else 0, mode, expr)
     subtitle(d, t, times)
     return im
 
@@ -539,19 +545,18 @@ def worker(args):
            "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", part]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for f in range(a, b): p.stdin.write(render_frame(f, ctx).tobytes())
-    p.stdin.close(); p.wait()
-    return part
+    p.stdin.close(); p.wait(); return part
 
 if __name__ == "__main__":
-    times, total, env = build_audio()
-    tab = scene_table(times, total)
-    n = int(total * FPS)
+    times, total, env = build_audio(); tab = scene_table(times, total); n = int(total * FPS)
     print("Dauer %.1fs, %d Frames" % (total, n))
     if len(sys.argv) > 1 and sys.argv[1] == "preview":
         ctx = (times, tab, env)
         for sc, a, b, idx in tab:
-            render_frame(int((a + b - a - 1.0) * FPS), ctx).save(os.path.join(WORK, "prev_%s.png" % sc))
+            for q in (0.15, 0.55, 0.95):
+                render_frame(int((a + (b - a) * q) * FPS), ctx).save(os.path.join(WORK, "prev_%s_%d.png" % (sc, int(q * 100))))
         sys.exit()
+    music(total)
     nparts = 8; step = (n + nparts - 1) // nparts
     jobs = [(i * step, min(n, (i + 1) * step), os.path.join(WORK, "part%d.mp4" % i), (times, tab, env)) for i in range(nparts)]
     with Pool(4) as pool: parts = pool.map(worker, jobs)
@@ -559,6 +564,7 @@ if __name__ == "__main__":
         for p in parts: fh.write("file '%s'\n" % p)
     out = os.path.join(HERE, "Erklaerfilm_Freihandel_EU_Binnenmarkt.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", os.path.join(WORK, "list.txt"),
-                    "-i", os.path.join(WORK, "voice.wav"), "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
-                    "-af", "volume=1.4", "-shortest", out], check=True)
+                    "-i", os.path.join(WORK, "voice.wav"), "-i", os.path.join(WORK, "music.wav"),
+                    "-filter_complex", "[1:a]aresample=44100,volume=1.6[v];[2:a]aresample=44100,volume=0.12[m];[v][m]amix=inputs=2:duration=first:normalize=0[a]",
+                    "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", out], check=True)
     print("OK", out)
