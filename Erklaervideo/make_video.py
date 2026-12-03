@@ -161,14 +161,20 @@ SEGS = [
  ("intro", "Seit 1993 gibt es zwischen den EU-Ländern keine Zölle mehr. Schranke hoch, und der Lkw fährt einfach durch!", "happy"),
  ("method", "Aber profitieren alle Länder gleich? Wir checken zwei Werte: das BIP, also wie viel ein Land erwirtschaftet, und die Arbeitslosenquote.", "normal"),
  ("s1", "Statistik eins: Deutschland, Frankreich und Italien.", "normal"),
- ("s1", "These 1 gehört zur Arbeitslosenquote. Von 2015 bis 2020 liegt Frankreich genau in der Mitte. Stimmt! Grün liegt immer zwischen Schwarz und Gelb.", "normal"),
- ("s1", "These 2 gehört zum BIP. Steigt Deutschland, steigt meistens auch Frankreich. Die beiden laufen im Gleichschritt, wie beste Freunde.", "happy"),
+ ("s1", "These 1: Zwischen 2015 und 2020 lag die Arbeitslosenquote in Frankreich höher als in Deutschland und niedriger als in Italien.", "normal"),
+ ("s1", "Die gehört zum Diagramm Arbeitslosenquote. Und sie stimmt: Grün liegt immer zwischen Schwarz und Gelb.", "normal"),
+ ("s1", "These 2: Wenn das deutsche BIP stieg, stieg im selben Jahr meistens auch das französische BIP.", "normal"),
+ ("s1", "Die gehört zum BIP-Diagramm. Stimmt! Die beiden laufen im Gleichschritt, wie beste Freunde.", "happy"),
  ("s2", "Statistik zwei: Spanien, Griechenland und Rumänien.", "normal"),
- ("s2", "These 3 gehört zur Arbeitslosenquote. Ab 2009 schießt sie in Spanien und Griechenland nach oben, Höchststand 2013. Über ein Viertel ohne Job. Autsch! Das war die Eurokrise.", "shock"),
- ("s2", "These 4 gehört zum BIP. In beiden Ländern ist es 2015 niedriger als 2008. Rumänien wächst dagegen langsam, aber sicher.", "normal"),
+ ("s2", "These 3: Von 2009 bis 2013 stieg die Arbeitslosenquote in Spanien und Griechenland stark an und erreichte in beiden Ländern 2013 ihren Höchststand.", "normal"),
+ ("s2", "Die gehört zum Diagramm Arbeitslosenquote. Stimmt, über ein Viertel ohne Job. Autsch! Das war die Eurokrise.", "shock"),
+ ("s2", "These 4: Sowohl in Spanien als auch in Griechenland war das BIP 2015 niedriger als 2008.", "normal"),
+ ("s2", "Die gehört zum BIP-Diagramm. Stimmt! Und Rumänien wächst langsam, aber sicher.", "normal"),
  ("s3", "Statistik drei: Deutschland, Portugal und Polen.", "normal"),
- ("s3", "These 5 gehört zur Arbeitslosenquote. 2012 hatte Portugal rund 15 Prozent Arbeitslose, Polen 10 und Deutschland nur 5.", "normal"),
- ("s3", "These 6 gehört zum BIP. 1993 waren Polen und Portugal fast gleich auf. 2020 ist Polen etwa zweieinhalbmal so groß. Krasse Aufholjagd!", "happy"),
+ ("s3", "These 5: Im Jahr 2012 hatte Portugal mit rund 15 % eine höhere Arbeitslosenquote als Polen mit rund 10 % und Deutschland mit rund 5 %.", "normal"),
+ ("s3", "Die gehört zum Diagramm Arbeitslosenquote. Stimmt, das sieht man bei 2012 genau.", "normal"),
+ ("s3", "These 6: Polen und Portugal hatten 1993 ein ähnlich hohes BIP. Bis 2020 war das polnische BIP auf etwa das Zweieinhalbfache des portugiesischen gestiegen.", "normal"),
+ ("s3", "Die gehört zum BIP-Diagramm. Stimmt! Krasse Aufholjagd von Polen.", "happy"),
  ("frei", "Und was heißt Freihandel im Alltag? Käufer bekommen mehr Auswahl und bessere Preise, zum Beispiel Schuhe aus Portugal. Aber kleine Läden vor Ort können verschwinden.", "normal"),
  ("frei", "Unternehmen finden Kunden in der ganzen EU, aber auch mehr Konkurrenz. Beschäftigte bekommen neue Jobs, oder verlieren ihren, wenn ihr Betrieb nicht mithält.", "normal"),
  ("frei", "Und Lieferketten: Bremsen aus Italien sind praktisch, bis der einzige Lieferant ausfällt. Dann steht die Fahrradfabrik in Deutschland still.", "shock"),
@@ -180,7 +186,7 @@ def tts_text(s):
     s = s.replace("BIP", "Be I Pe").replace("EU-", "E U ").replace("Lkw", "L K W").replace("geht's", "geht es")
     for a, b in [("1", "eins"), ("2", "zwei"), ("3", "drei"), ("4", "vier"), ("5", "fünf"), ("6", "sechs")]:
         s = s.replace("These " + a, "These " + b)
-    return s
+    return s.replace(" %", " Prozent")
 
 GAP, SCENE_PAD = 0.2, 0.45
 
@@ -380,10 +386,10 @@ def draw_chart(d, t, kind, stat, box, highs, hk, dim):
     return xs, ys
 
 LBOX = (660, 240, 1170, 560); RBOX = (1340, 240, 1840, 560)
-CHART_SC = {  # Statistik: [(These, Diagramm, Segment, Markierungen)]
- 1: [(1, "alq", 1, [(2014.5, 2020.5)]), (2, "bip", 2, [(2008.5, 2009.5), (2010.5, 2011.5)])],
- 2: [(3, "alq", 1, [(2008.5, 2013.5)]), (4, "bip", 2, [(2007.5, 2008.5), (2014.5, 2015.5)])],
- 3: [(5, "alq", 1, [(2011.5, 2012.5)]), (6, "bip", 2, [(1992.6, 1993.5), (2019.5, 2020.4)])],
+CHART_SC = {  # Statistik: [(These, Diagramm, Segment Vorlesen, Segment Zuordnung, Markierungen)]
+ 1: [(1, "alq", 1, 2, [(2014.5, 2020.5)]), (2, "bip", 3, 4, [(2008.5, 2009.5), (2010.5, 2011.5)])],
+ 2: [(3, "alq", 1, 2, [(2008.5, 2013.5)]), (4, "bip", 3, 4, [(2007.5, 2008.5), (2014.5, 2015.5)])],
+ 3: [(5, "alq", 1, 2, [(2011.5, 2012.5)]), (6, "bip", 3, 4, [(1992.6, 1993.5), (2019.5, 2020.4)])],
 }
 def make_chart_scene(stat):
     def f(d, t, st, en):
@@ -396,27 +402,34 @@ def make_chart_scene(stat):
         for th in CHART_SC[stat]:
             if t >= st[th[2]][0] - 0.1: act = th
         boxes = {"alq": LBOX, "bip": RBOX}; res = {}
+        assigned = act is not None and t >= st[act[3]][0] - 0.05
         for kind in ("alq", "bip"):
-            hk = 1 if act and act[1] == kind else 0
-            res[kind] = draw_chart(d, t, kind, stat, boxes[kind], act[3] if hk else [], hk, act is not None and not hk)
+            hk = 1 if assigned and act[1] == kind else 0
+            res[kind] = draw_chart(d, t, kind, stat, boxes[kind], act[4] if hk else [], hk, assigned and not hk)
         if act:
-            thesis, kind, sg, _ = act; ts = st[sg][0]; k = ease((t - ts) / 0.35); y0 = 655 + (1 - k) * 60
+            thesis, kind, sg, sb, _ = act; ts = st[sb][0]; k = ease((t - st[sg][0]) / 0.35); y0 = 655 + (1 - k) * 60
             bx = boxes[kind]; ax = (bx[0] + bx[2]) / 2
-            d.polygon([(ax - 26, y0 + 2), (ax + 26, y0 + 2), (ax, y0 - 40)], fill=PURPLE)
             rr(d, (580, y0, 1820, y0 + 220), 20, (245, 240, 252), outline=PURPLE, width=4)
-            zu = "Diagramm Arbeitslosenquote" if kind == "alq" else "Diagramm BIP"
-            d.text((615, y0 + 16), "These %d  →  gehört zu: %s" % (thesis, zu), font=F(30, True), fill=PURPLE)
+            if assigned:
+                ka = ease((t - ts) / 0.3)
+                d.polygon([(ax - 26, y0 + 2), (ax + 26, y0 + 2), (ax, y0 - 40 * ka)], fill=PURPLE)
+                zu = "Diagramm Arbeitslosenquote" if kind == "alq" else "Diagramm BIP"
+                d.text((615, y0 + 16), "These %d  →  gehört zu: %s" % (thesis, zu), font=F(30, True), fill=PURPLE)
+            else:
+                d.text((615, y0 + 16), "These %d  →  Zu welchem Diagramm gehört sie?" % thesis, font=F(30, True), fill=PURPLE)
+                bob = math.sin(t * 6) * 6; d.ellipse((1660, y0 + 90 + bob, 1740, y0 + 170 + bob), fill=(255, 200, 40))
+                ctext(d, (1700, y0 + 130 + bob), "?", F(54, True), "white")
             para(d, 615, y0 + 62, THESEN[thesis], F(29), (30, 30, 30), 1000, 38)
-            if t > ts + 1.4:
-                s = 1 + 0.5 * (1 - ease((t - ts - 1.4) / 0.25)); cx, cy = 1700, y0 + 130
+            if assigned and t > ts + 1.6:
+                s = 1 + 0.5 * (1 - ease((t - ts - 1.6) / 0.25)); cx, cy = 1700, y0 + 130
                 rr(d, (cx - 105 * s, cy - 40 * s, cx + 105 * s, cy + 40 * s), 16, GREEN)
                 ctext(d, (cx, cy), "✓ stimmt", F(int(34 * s), True), "white")
             # lustige Kommentare
-            xs, ys = res[kind]; kk = ease((t - ts - 2.5) / 0.25)
+            xs, ys = res[kind]; kk = ease((t - ts - 2.6) / 0.25) if assigned else 0
             if thesis == 2: bubble(d, xs(2001), ys(3.4), "beste Freunde!", kk, size=26, tail=(10, 30))
-            if thesis == 3: burst(d, xs(2013) + 120, ys(27.5) + 30, "AUTSCH!", ease((t - ts - 5.5) / 0.2))
-            if thesis == 4: bubble(d, xs(2016), ys(0.6), "langsam, aber sicher", ease((t - ts - 5.0) / 0.25), size=22, tail=(10, 30))
-            if thesis == 6: bubble(d, xs(2012), ys(1.4), "Aufholjagd! ↗", ease((t - ts - 5.0) / 0.25), (255, 240, 120), size=26, tail=(30, 40))
+            if thesis == 3: burst(d, 1270, 330, "AUTSCH!", ease((t - ts - 3.6) / 0.2) if assigned else 0)
+            if thesis == 4: bubble(d, xs(2016), ys(0.6), "langsam, aber sicher", kk, size=22, tail=(10, 30))
+            if thesis == 6: bubble(d, xs(2012), ys(1.4), "Aufholjagd! ↗", kk, (255, 240, 120), size=26, tail=(30, 40))
         return "point"
     return f
 
